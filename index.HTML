@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ABSLpm - Aplikasi Analisis Butir Soal Teori Tes Klasik</title>
+
+    <!-- Critical Libraries -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+    <!-- Non-critical Libraries (deferred) -->
+    <script defer src="https://unpkg.com/docx@7.1.0/build/index.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+                    colors: {
+                        primary: {
+                            50: '#eef2ff', 100: '#e0e7ff', 200: '#c7d2fe', 300: '#a5b4fc',
+                            400: '#818cf8', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca',
+                            800: '#3730a3', 900: '#312e81',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body { font-family: 'Inter', system-ui, sans-serif; }
+        .glass-card { background: rgba(255,255,255,0.95); backdrop-filter: blur(10px); }
+        .dark .glass-card { background: rgba(30,41,59,0.95); border-color: rgba(71,85,105,0.6); }
+        .dropzone-active { border-color: #4f46e5 !important; background-color: #eef2ff !important; }
+        .dark .dropzone-active { border-color: #818cf8 !important; background-color: rgba(49,46,129,0.3) !important; }
+        .fade-in { animation: fadeIn 0.5s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .pulse-ring { animation: pulseRing 2s cubic-bezier(0.4,0,0.6,1) infinite; }
+        @keyframes pulseRing { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+        .stat-card { transition: all 0.3s ease; }
+        .stat-card:hover { transform: translateY(-2px); box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1), 0 8px 10px -6px rgba(0,0,0,0.1); }
+        details > summary::-webkit-details-marker { display: none; }
+        .custom-scrollbar::-webkit-scrollbar { height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 3px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .dark .custom-scrollbar::-webkit-scrollbar-track { background: #1e293b; }
+        .dark .custom-scrollbar::-webkit-scrollbar-thumb { background: #475569; }
+        .dark .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #64748b; }
+        .menu-item:hover > .menu-dropdown, .menu-item:focus-within > .menu-dropdown { display: block; }
+        .menu-dropdown { display: none; position: absolute; top: 100%; left: 0; min-width: 180px; z-index: 60; }
+        .menu-dropdown-right { left: auto; right: 0; }
+        .spin-loader { animation: spin 1s linear infinite; }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    </style>
+<base target="_blank">
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-800 antialiased flex flex-col transition-colors duration-300">
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="hidden fixed inset-0 bg-black/30 backdrop-blur-sm z-[100] flex items-center justify-center">
+        <div class="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-xl flex flex-col items-center gap-3">
+            <div class="w-8 h-8 border-4 border-primary-200 border-t-primary-600 rounded-full spin-loader"></div>
+            <p class="text-sm font-medium text-slate-600 dark:text-slate-300" data-i18n="loadingText">Memproses data...</p>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header class="sticky top-0 z-50 bg-gradient-to-r from-primary-700 via-primary-600 to-primary-700 px-4 py-3.5 text-white shadow-lg">
+        <div class="mx-auto flex max-w-7xl items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 backdrop-blur-sm border border-white/20">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                </div>
+                <div>
+                    <h1 class="text-lg font-black tracking-tight">ABSLpm</h1>
+                    <p class="text-xs text-primary-100 font-medium" data-i18n="subtitle">Aplikasi Analisis Butir Soal Teori Tes Klasik</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold border border-white/20 backdrop-blur-sm">
+                    <span class="h-2 w-2 rounded-full bg-emerald-400 pulse-ring"></span>
+                    <span data-i18n="modeOffline">Mode Offline</span>
+                </span>
+                <span class="text-xs text-primary-200 font-medium">v1.0.0</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Menu Bar -->
+    <nav class="bg-slate-100 border-b border-slate-200 dark:bg-slate-800 dark:border-slate-700 transition-colors duration-300" role="menubar" aria-label="Menu utama">
+        <div class="mx-auto max-w-7xl px-4">
+            <div class="flex items-center gap-1 py-1">
+
+                <!-- Menu File -->
+                <div class="menu-item relative" role="none">
+                    <button class="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700 rounded-md transition-colors" role="menuitem" aria-haspopup="true" aria-expanded="false" tabindex="0" onkeydown="handleMenuKey(event,this)">
+                        <span data-i18n="menuFile">File</span>
+                        <svg class="w-3 h-3 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    </button>
+                    <div class="menu-dropdown bg-white dark:bg-slate-800 rounded-lg shadow-lg border border-slate-200 dark:border-slate-600 py-1" role="menu">
+                        <button onclick="menuCloseResults()" class="w-full text-left px-4 py-2 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors flex items-center gap-2" role="menuitem">
+                            <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                            <span data-i18n="menuClose">Tutup</span>
+                        </button>
+                        <button onclick="menuSaveReport()" class="w-full text-left px-4 py-2 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors flex items-center gap-2" role="menuitem">
+                            <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
+                            <span data-i18n="menuSave">Simpan</span>
+                        </button>
+                        <div class="border-t border-slate-100 dark:border-slate-600 my-1"></div>
+                        <button onclick="menuExitApp()" class="w-full text-left px-4 py-2 text-xs text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors flex items-center gap-2" role="menuitem">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                            <span data-i18n="menuExit">Keluar</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Menu Bahasa -->
+                <div class="menu-item relative" role="none">
+                    <button class="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700 rounded-md transition-colors" role="menuitem" aria-haspopup="true" aria-expanded="false" tabindex="0" onkeydown="handleMenuKey(event,this)">
+                        <svg class="w-3.5 h-3.5 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129"/></svg>
+                        <span data-i18n="menuLanguage">Bahasa</span>
+                        <svg class="w-3 h-3 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    </button>
+                    <div class="menu-dropdown bg-white dark:bg-slate-800 rounded-lg shadow-lg border border-slate-200 dark:border-slate-600 py-1" role="menu">
+                        <button onclick="setLanguage('id')" id="btnLangId" class="w-full text-left px-4 py-2 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors flex items-center gap-2" role="menuitem">
+                            <span class="w-5 text-center font-bold text-primary-600">ID</span>
+                            <span data-i18n="langIndonesia">Bahasa Indonesia</span>
+                            <svg id="checkId" class="w-3.5 h-3.5 text-emerald-500 ml-auto hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                        </button>
+                        <button onclick="setLanguage('en')" id="btnLangEn" class="w-full text-left px-4 py-2 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors flex items-center gap-2" role="menuitem">
+                            <span class="w-5 text-center font-bold text-primary-600">EN</span>
+                            <span data-i18n="langEnglish">English</span>
+                            <svg id="checkEn" class="w-3.5 h-3.5 text-emerald-500 ml-auto hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Menu Mode -->
+                <div class="menu-item relative" role="none">
+                    <button class="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700 rounded-md transition-colors" role="menuitem" aria-haspopup="true" aria-expanded="false" tabindex="0" onkeydown="handleMenuKey(event,this)">
+                        <svg class="w-3.5 h-3.5 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+                        <span data-i18n="menuMode">Mode</span>
+                        <svg class="w-3 h-3 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    </button>
+                    <div class="menu-dropdown menu-dropdown-right bg-white dark:bg-slate-800 rounded-lg shadow-lg border border-slate-200 dark:border-slate-600 py-1" role="menu">
+                        <button onclick="setTheme('light')" id="btnModeLight" class="w-full text-left px-4 py-2 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors flex items-center gap-2" role="menuitem">
+                            <svg class="w-3.5 h-3.5 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                            <span data-i18n="modeLight">Terang</span>
+                            <svg id="checkLight" class="w-3.5 h-3.5 text-emerald-500 ml-auto hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                        </button>
+                        <button onclick="setTheme('dark')" id="btnModeDark" class="w-full text-left px-4 py-2 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors flex items-center gap-2" role="menuitem">
+                            <svg class="w-3.5 h-3.5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+                            <span data-i18n="modeDark">Gelap</span>
+                            <svg id="checkDark" class="w-3.5 h-3.5 text-emerald-500 ml-auto hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="mx-auto max-w-7xl p-4 md:p-6 lg:p-8 flex-grow w-full">
+
+        <!-- Error Box -->
+        <div id="errorBox" class="hidden mb-6 rounded-xl bg-red-50 dark:bg-red-900/20 p-4 border border-red-200 dark:border-red-800 text-sm text-red-800 dark:text-red-300 shadow-sm" role="alert" aria-live="assertive">
+            <div class="flex items-start gap-3">
+                <svg class="w-5 h-5 text-red-500 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span id="errorText"></span>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+
+            <!-- LEFT COLUMN: Upload & Summary -->
+            <section class="space-y-6 lg:col-span-4">
+
+                <!-- Upload Area -->
+                <div class="glass-card rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200/60 dark:border-slate-700/60">
+                    <div class="flex items-center gap-2 mb-4">
+                        <div class="h-8 w-8 rounded-lg bg-primary-50 dark:bg-primary-900/30 flex items-center justify-center">
+                            <svg class="w-4 h-4 text-primary-600 dark:text-primary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+                        </div>
+                        <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400" data-i18n="uploadTitle">1. Unggah Data Excel</h2>
+                    </div>
+
+                    <label id="dropzone" class="flex w-full flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-600 bg-slate-50/50 dark:bg-slate-800/50 py-8 hover:bg-primary-50/50 dark:hover:bg-primary-900/20 hover:border-primary-300 dark:hover:border-primary-700 cursor-pointer transition-all duration-300 group">
+                        <div class="flex flex-col items-center justify-center px-4 text-center">
+                            <div class="mb-3 p-3 rounded-full bg-slate-100 dark:bg-slate-700 group-hover:bg-primary-100 dark:group-hover:bg-primary-900/40 transition-colors">
+                                <svg class="w-8 h-8 text-slate-400 dark:text-slate-500 group-hover:text-primary-500 dark:group-hover:text-primary-400 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                            </div>
+                            <p class="mb-1 text-sm font-semibold text-slate-700 dark:text-slate-200 group-hover:text-primary-700 dark:group-hover:text-primary-300 transition-colors" data-i18n="uploadLabel">Pilih file hasil ujian</p>
+                            <p class="text-xs text-slate-400 dark:text-slate-500" data-i18n="uploadHint">Format .xlsx atau .csv</p>
+                        </div>
+                        <input type="file" id="excelInput" class="hidden" accept=".xlsx,.csv" aria-label="Pilih file Excel" />
+                    </label>
+
+                    <div class="mt-4 flex gap-2">
+                        <button id="btnDownloadTemplate" class="flex-1 inline-flex items-center justify-center gap-2 text-xs font-semibold text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 py-2.5 bg-primary-50 dark:bg-primary-900/20 hover:bg-primary-100 dark:hover:bg-primary-900/30 rounded-lg transition-colors" aria-label="Download template Excel">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                            <span data-i18n="downloadTemplate">Download Template Excel Kosong</span>
+                        </button>
+                        <button id="btnReset" onclick="resetApp()" class="inline-flex items-center justify-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-red-600 dark:hover:text-red-400 py-2.5 px-3 bg-slate-100 dark:bg-slate-700 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors" aria-label="Reset aplikasi">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                            <span data-i18n="btnReset">Reset</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Summary Card -->
+                <div id="summaryCard" class="hidden glass-card rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200/60 dark:border-slate-700/60 fade-in">
+                    <div class="flex items-center gap-2 mb-5">
+                        <div class="h-8 w-8 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 flex items-center justify-center">
+                            <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        </div>
+                        <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400" data-i18n="validityTitle">2. Validitas Instrumen</h2>
+                    </div>
+
+                    <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-4 mb-4">
+                        <div>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 font-medium mb-0.5" data-i18n="reliabilityLabel">Reliabilitas Tes (KR-20)</p>
+                            <p id="txtReliabilitas" class="text-2xl font-black text-slate-800 dark:text-slate-100">-</p>
+                        </div>
+                        <span id="badgeReliabilitas" class="rounded-full px-3 py-1 text-xs font-bold">Status</span>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-3 text-center mb-5">
+                        <div class="stat-card rounded-xl bg-emerald-50/80 dark:bg-emerald-900/20 p-3 border border-emerald-100 dark:border-emerald-800/50">
+                            <p id="countDiterima" class="text-xl font-black text-emerald-700 dark:text-emerald-400">0</p>
+                            <p class="text-slate-500 dark:text-slate-400 text-[10px] font-semibold uppercase tracking-wide mt-0.5" data-i18n="accepted">Diterima</p>
+                        </div>
+                        <div class="stat-card rounded-xl bg-amber-50/80 dark:bg-amber-900/20 p-3 border border-amber-100 dark:border-amber-800/50">
+                            <p id="countRevisi" class="text-xl font-black text-amber-700 dark:text-amber-400">0</p>
+                            <p class="text-slate-500 dark:text-slate-400 text-[10px] font-semibold uppercase tracking-wide mt-0.5" data-i18n="revision">Revisi</p>
+                        </div>
+                        <div class="stat-card rounded-xl bg-red-50/80 dark:bg-red-900/20 p-3 border border-red-100 dark:border-red-800/50">
+                            <p id="countDibuang" class="text-xl font-black text-red-700 dark:text-red-400">0</p>
+                            <p class="text-slate-500 dark:text-slate-400 text-[10px] font-semibold uppercase tracking-wide mt-0.5" data-i18n="rejected">Dibuang</p>
+                        </div>
+                    </div>
+
+                    <div class="h-48 relative w-full">
+                        <canvas id="chartBatang" aria-label="Grafik distribusi hasil analisis soal"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <!-- RIGHT COLUMN: Charts & Table -->
+            <section class="lg:col-span-8 space-y-6">
+
+                <!-- Empty State (shown before upload) -->
+                <div id="emptyState" class="glass-card rounded-2xl bg-white dark:bg-slate-800 p-8 shadow-sm border border-slate-200/60 dark:border-slate-700/60 flex flex-col items-center justify-center text-center min-h-[300px]">
+                    <div class="mb-4 p-4 rounded-full bg-slate-100 dark:bg-slate-700">
+                        <svg class="w-12 h-12 text-slate-300 dark:text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    </div>
+                    <h3 class="text-sm font-bold text-slate-600 dark:text-slate-300 mb-1" data-i18n="emptyTitle">Belum Ada Data</h3>
+                    <p class="text-xs text-slate-400 dark:text-slate-500 max-w-xs" data-i18n="emptyDesc">Unggah file Excel hasil ujian untuk melihat peta kuadran, tabel parameter, dan grafik distribusi soal.</p>
+                </div>
+
+                <!-- Scatter Plot -->
+                <div id="scatterCard" class="hidden glass-card rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200/60 dark:border-slate-700/60 fade-in">
+                    <div class="flex items-center gap-2 mb-1">
+                        <div class="h-8 w-8 rounded-lg bg-violet-50 dark:bg-violet-900/30 flex items-center justify-center">
+                            <svg class="w-4 h-4 text-violet-600 dark:text-violet-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/></svg>
+                        </div>
+                        <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400" data-i18n="scatterTitle">Peta Kuadran Butir Soal</h2>
+                    </div>
+                    <p class="text-[11px] text-slate-400 dark:text-slate-500 mb-4 ml-10" data-i18n="scatterDesc">Sumbu X: Kesukaran (p) &middot; Sumbu Y: Daya Pembeda (d) &middot; Sentuh titik untuk melihat detail</p>
+                    <div class="h-72 relative w-full">
+                        <canvas id="chartScatter" aria-label="Peta kuadran butir soal"></canvas>
+                    </div>
+                </div>
+
+                <!-- Results Table -->
+                <div id="tableCard" class="hidden glass-card rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200/60 dark:border-slate-700/60 fade-in">
+                    <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div class="flex items-center gap-2">
+                            <div class="h-8 w-8 rounded-lg bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center">
+                                <svg class="w-4 h-4 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
+                            </div>
+                            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400" data-i18n="tableTitle">3. Parameter & Rekomendasi Soal</h2>
+                        </div>
+                        <button id="btnExportWord" class="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 shadow-sm shadow-emerald-200 dark:shadow-emerald-900/30 transition-all active:scale-95" aria-label="Ekspor laporan ke Word">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                            <span data-i18n="exportWord">Ekspor Laporan (.DOCX)</span>
+                        </button>
+                    </div>
+
+                    <div class="w-full overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 custom-scrollbar">
+                        <table class="w-full min-w-[550px] text-left border-collapse" aria-label="Tabel parameter butir soal">
+                            <thead>
+                                <tr class="bg-slate-50 dark:bg-slate-700/50 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-600">
+                                    <th class="py-3 px-4 text-center w-14 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-600 transition-colors" onclick="sortTable(0)" data-i18n="colNo">No</th>
+                                    <th class="py-3 px-4 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-600 transition-colors" onclick="sortTable(1)" data-i18n="colDifficulty">Tkt. Kesukaran (p)</th>
+                                    <th class="py-3 px-4 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-600 transition-colors" onclick="sortTable(2)" data-i18n="colDiscrimination">Daya Pembeda (d)</th>
+                                    <th class="py-3 px-4 text-center w-32" data-i18n="colRecommendation">Rekomendasi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabelBody" class="divide-y divide-slate-100 dark:divide-slate-700 text-xs">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Help Section -->
+                <div class="glass-card rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200/60 dark:border-slate-700/60">
+                    <div class="flex items-center gap-2 mb-4">
+                        <div class="h-8 w-8 rounded-lg bg-sky-50 dark:bg-sky-900/30 flex items-center justify-center">
+                            <svg class="w-4 h-4 text-sky-600 dark:text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        </div>
+                        <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400" data-i18n="helpTitle">Menu Bantuan & Troubleshooting</h2>
+                    </div>
+
+                    <div class="space-y-2">
+                        <details class="group rounded-lg border border-slate-100 dark:border-slate-700 cursor-pointer overflow-hidden">
+                            <summary class="flex justify-between items-center text-sm text-slate-700 dark:text-slate-200 font-semibold px-4 py-3 bg-slate-50/50 dark:bg-slate-700/30 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">
+                                <span data-i18n="faq1Q">Bagaimana aturan pengisian template Excel?</span>
+                                <svg class="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </summary>
+                            <div class="px-4 py-3 text-xs text-slate-500 dark:text-slate-400 bg-slate-50/30 dark:bg-slate-800/30 leading-relaxed border-t border-slate-100 dark:border-slate-700" data-i18n="faq1A">
+                                Baris 1-3 dibebaskan untuk judul. Kolom judul utama tabel harus berada di <strong>Baris 4</strong>.<br><br>
+                                <strong>Baris 5 wajib diisi dengan KUNCI JAWABAN</strong> kapital (A, B, C, D, E) dari kolom ke-3 (kolom soal pertama) ke kanan.<br><br>
+                                Baris 6 ke bawah adalah data respons jawaban dari masing-masing siswa.
+                            </div>
+                        </details>
+
+                        <details class="group rounded-lg border border-slate-100 dark:border-slate-700 cursor-pointer overflow-hidden">
+                            <summary class="flex justify-between items-center text-sm text-slate-700 dark:text-slate-200 font-semibold px-4 py-3 bg-slate-50/50 dark:bg-slate-700/30 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">
+                                <span data-i18n="faq2Q">Kenapa grafik tidak muncul atau data error setelah diunggah?</span>
+                                <svg class="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </summary>
+                            <div class="px-4 py-3 text-xs text-slate-500 dark:text-slate-400 bg-slate-50/30 dark:bg-slate-800/30 leading-relaxed border-t border-slate-100 dark:border-slate-700" data-i18n="faq2A">
+                                Pastikan file Excel menggunakan format yang benar sesuai template. Periksa bahwa kunci jawaban di baris ke-5 tidak kosong dan data siswa dimulai dari baris ke-6. Pastikan juga tidak ada baris kosong di tengah data.
+                            </div>
+                        </details>
+
+                        <details class="group rounded-lg border border-slate-100 dark:border-slate-700 cursor-pointer overflow-hidden">
+                            <summary class="flex justify-between items-center text-sm text-slate-700 dark:text-slate-200 font-semibold px-4 py-3 bg-slate-50/50 dark:bg-slate-700/30 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">
+                                <span data-i18n="faq3Q">Apa arti kategori DITERIMA, REVISI, dan DIBUANG?</span>
+                                <svg class="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </summary>
+                            <div class="px-4 py-3 text-xs text-slate-500 dark:text-slate-400 bg-slate-50/30 dark:bg-slate-800/30 leading-relaxed border-t border-slate-100 dark:border-slate-700" data-i18n="faq3A">
+                                <strong>DITERIMA</strong>: Daya pembeda (d) &ge; 0.30 &mdash; soal baik digunakan.<br>
+                                <strong>REVISI</strong>: Daya pembeda (d) 0.20&ndash;0.29 &mdash; soal perlu diperbaiki.<br>
+                                <strong>DIBUANG</strong>: Daya pembeda (d) &lt; 0.20 &mdash; soal tidak layak digunakan.
+                            </div>
+                        </details>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="mt-auto border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 py-4 transition-colors duration-300">
+        <div class="mx-auto max-w-7xl px-4 text-center">
+            <p class="text-xs text-slate-400 dark:text-slate-500 font-medium">ABSLpm v1.0.0 &middot; &copy;2025 lennipm@gmail.com | sitoruspemilu@gmail.com</p>
+        </div>
+    </footer>
+
+    <script>
+        // ===================== I18N / TRANSLATIONS =====================
+        const translations = {
+            id: {
+                subtitle: "Aplikasi Analisis Butir Soal Teori Tes Klasik",
+                modeOffline: "Mode Offline",
+                menuFile: "File", menuClose: "Tutup", menuSave: "Simpan", menuExit: "Keluar",
+                menuLanguage: "Bahasa", langIndonesia: "Bahasa Indonesia", langEnglish: "English",
+                menuMode: "Mode", modeLight: "Terang", modeDark: "Gelap",
+                uploadTitle: "1. Unggah Data Excel", uploadLabel: "Pilih file hasil ujian", uploadHint: "Format .xlsx atau .csv",
+                downloadTemplate: "Download Template Excel Kosong",
+                btnReset: "Reset",
+                validityTitle: "2. Validitas Instrumen", reliabilityLabel: "Reliabilitas Tes (KR-20)",
+                accepted: "Diterima", revision: "Revisi", rejected: "Dibuang",
+                scatterTitle: "Peta Kuadran Butir Soal",
+                scatterDesc: "Sumbu X: Kesukaran (p) &middot; Sumbu Y: Daya Pembeda (d) &middot; Sentuh titik untuk melihat detail",
+                tableTitle: "3. Parameter & Rekomendasi Soal", exportWord: "Ekspor Laporan (.DOCX)",
+                colNo: "No", colDifficulty: "Tkt. Kesukaran (p)", colDiscrimination: "Daya Pembeda (d)", colRecommendation: "Rekomendasi",
+                helpTitle: "Menu Bantuan & Troubleshooting",
+                emptyTitle: "Belum Ada Data", emptyDesc: "Unggah file Excel hasil ujian untuk melihat peta kuadran, tabel parameter, dan grafik distribusi soal.",
+                loadingText: "Memproses data...",
+                faq1Q: "Bagaimana aturan pengisian template Excel?",
+                faq1A: 'Baris 1-3 dibebaskan untuk judul. Kolom judul utama tabel harus berada di <strong>Baris 4</strong>.<br><br><strong>Baris 5 wajib diisi dengan KUNCI JAWABAN</strong> kapital (A, B, C, D, E) dari kolom ke-3 (kolom soal pertama) ke kanan.<br><br>Baris 6 ke bawah adalah data respons jawaban dari masing-masing siswa.',
+                faq2Q: "Kenapa grafik tidak muncul atau data error setelah diunggah?",
+                faq2A: "Pastikan file Excel menggunakan format yang benar sesuai template. Periksa bahwa kunci jawaban di baris ke-5 tidak kosong dan data siswa dimulai dari baris ke-6. Pastikan juga tidak ada baris kosong di tengah data.",
+                faq3Q: "Apa arti kategori DITERIMA, REVISI, dan DIBUANG?",
+                faq3A: "<strong>DITERIMA</strong>: Daya pembeda (d) &ge; 0.30 &mdash; soal baik digunakan.<br><strong>REVISI</strong>: Daya pembeda (d) 0.20&ndash;0.29 &mdash; soal perlu diperbaiki.<br><strong>DIBUANG</strong>: Daya pembeda (d) &lt; 0.20 &mdash; soal tidak layak digunakan.",
+                errNoData: "Belum ada data hasil analisis. Silakan unggah file Excel terlebih dahulu.",
+                errDocxLoad: "Library docx.js belum termuat. Pastikan koneksi internet stabil saat pertama kali membuka halaman, lalu coba lagi.",
+                errSaverLoad: "Library FileSaver.js belum termuat. Pastikan koneksi internet stabil saat pertama kali membuka halaman, lalu coba lagi.",
+                errExport: "Terjadi kesalahan saat ekspor: ",
+                errFileRead: "Gagal membaca file. Pastikan file tidak rusak.",
+                errFileSize: "File terlalu besar. Maksimal 10 MB.",
+                errStructure: "Struktur tabel data terlalu pendek. Pastikan baris data siswa diisi minimal dari baris ke-6.",
+                errKeyEmpty: "Kunci jawaban di baris ke-5 terdeteksi kosong atau tidak valid.",
+                errKeyInvalid: "Kunci jawaban mengandung nilai tidak valid",
+                errDataEmpty: "Data nama siswa atau pilihan respon terdeteksi kosong.",
+                errFormat: "⚠️ Galat Format Berkas: ",
+                statusHigh: "Tinggi (Lolos)", statusMedium: "Sedang (Revisi)", statusLow: "Rendah (Ditolak)",
+                labelEasy: "Mudah", labelMedium: "Sedang", labelHard: "Sukar",
+                labelVeryGood: "Sangat Baik", labelGood: "Baik", labelFair: "Cukup", labelPoor: "Buruk",
+                recoAccepted: "DITERIMA", recoRevision: "REVISI", recoRejected: "DIBUANG",
+                confirmExit: "Yakin ingin keluar dari aplikasi?",
+                confirmClose: "Yakin ingin menutup hasil analisis?",
+                confirmReset: "Yakin ingin menghapus semua data dan mengatur ulang aplikasi?",
+                reportStudentTitle: "C. Tabel Rangking Siswa (Skor Tertinggi ke Terendah):",
+                reportStudentColNo: "No",
+                reportStudentColName: "Nama Siswa",
+                reportStudentColScore: "Skor Total",
+                reportStudentColPercent: "Persentase",
+                reportStudentColRank: "Peringkat"
+            },
+            en: {
+                subtitle: "Classical Test Theory Item Analysis Application",
+                modeOffline: "Offline Mode",
+                menuFile: "File", menuClose: "Close", menuSave: "Save", menuExit: "Exit",
+                menuLanguage: "Language", langIndonesia: "Bahasa Indonesia", langEnglish: "English",
+                menuMode: "Theme", modeLight: "Light", modeDark: "Dark",
+                uploadTitle: "1. Upload Excel Data", uploadLabel: "Select exam result file", uploadHint: "Format .xlsx or .csv",
+                downloadTemplate: "Download Empty Excel Template",
+                btnReset: "Reset",
+                validityTitle: "2. Instrument Validity", reliabilityLabel: "Test Reliability (KR-20)",
+                accepted: "Accepted", revision: "Revision", rejected: "Rejected",
+                scatterTitle: "Item Quadrant Map",
+                scatterDesc: "X Axis: Difficulty (p) &middot; Y Axis: Discrimination (d) &middot; Touch point for details",
+                tableTitle: "3. Item Parameters & Recommendations", exportWord: "Export Report (.DOCX)",
+                colNo: "No", colDifficulty: "Difficulty (p)", colDiscrimination: "Discrimination (d)", colRecommendation: "Recommendation",
+                helpTitle: "Help & Troubleshooting Menu",
+                emptyTitle: "No Data Yet", emptyDesc: "Upload an Excel exam result file to view the quadrant map, parameter table, and item distribution chart.",
+                loadingText: "Processing data...",
+                faq1Q: "What are the rules for filling the Excel template?",
+                faq1A: 'Rows 1-3 are free for titles. Main table headers must be in <strong>Row 4</strong>.<br><br><strong>Row 5 must contain the ANSWER KEY</strong> in capital letters (A, B, C, D, E) from column 3 (first question column) onwards.<br><br>Rows 6 onwards contain student response data.',
+                faq2Q: "Why doesn't the chart appear or data error after uploading?",
+                faq2A: "Make sure the Excel file uses the correct format according to the template. Check that the answer key in row 5 is not empty and student data starts from row 6. Also ensure there are no empty rows in the middle of the data.",
+                faq3Q: "What do the categories ACCEPTED, REVISION, and REJECTED mean?",
+                faq3A: "<strong>ACCEPTED</strong>: Discrimination index (d) &ge; 0.30 &mdash; item is good to use.<br><strong>REVISION</strong>: Discrimination index (d) 0.20&ndash;0.29 &mdash; item needs revision.<br><strong>REJECTED</strong>: Discrimination index (d) &lt; 0.20 &mdash; item is not suitable for use.",
+                errNoData: "No analysis data yet. Please upload an Excel file first.",
+                errDocxLoad: "docx.js library not loaded. Make sure internet connection is stable when first opening the page, then try again.",
+                errSaverLoad: "FileSaver.js library not loaded. Make sure internet connection is stable when first opening the page, then try again.",
+                errExport: "An error occurred during export: ",
+                errFileRead: "Failed to read file. Make sure the file is not corrupted.",
+                errFileSize: "File is too large. Maximum 10 MB.",
+                errStructure: "Table data structure is too short. Make sure student data rows are filled at least from row 6.",
+                errKeyEmpty: "Answer key in row 5 detected empty or invalid.",
+                errKeyInvalid: "Answer key contains invalid values",
+                errDataEmpty: "Student name or response data detected empty.",
+                errFormat: "⚠️ File Format Error: ",
+                statusHigh: "High (Pass)", statusMedium: "Medium (Revise)", statusLow: "Low (Reject)",
+                labelEasy: "Easy", labelMedium: "Medium", labelHard: "Hard",
+                labelVeryGood: "Very Good", labelGood: "Good", labelFair: "Fair", labelPoor: "Poor",
+                recoAccepted: "ACCEPTED", recoRevision: "REVISION", recoRejected: "REJECTED",
+                confirmExit: "Are you sure you want to exit the application?",
+                confirmClose: "Are you sure you want to close the analysis results?",
+                confirmReset: "Are you sure you want to clear all data and reset the application?",
+                reportStudentTitle: "C. Student Ranking Table (Highest to Lowest Score):",
+                reportStudentColNo: "No",
+                reportStudentColName: "Student Name",
+                reportStudentColScore: "Total Score",
+                reportStudentColPercent: "Percentage",
+                reportStudentColRank: "Rank"
+            }
+        };
+
+        let currentLang = 'id';
+
+        function setLanguage(lang) {
+            currentLang = lang;
+            localStorage.setItem('abslpm_lang', lang);
+            document.getElementById('checkId').classList.toggle('hidden', lang !== 'id');
+            document.getElementById('checkEn').classList.toggle('hidden', lang !== 'en');
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (translations[lang][key]) el.innerHTML = translations[lang][key];
+            });
+            document.documentElement.lang = lang;
+            if (globalHasilCtt) bukaDanRenderKomponenUI();
+        }
+
+        // ===================== THEME / DARK MODE =====================
+        function setTheme(theme) {
+            localStorage.setItem('abslpm_theme', theme);
+            if (theme === 'dark') document.documentElement.classList.add('dark');
+            else document.documentElement.classList.remove('dark');
+            document.getElementById('checkLight').classList.toggle('hidden', theme !== 'light');
+            document.getElementById('checkDark').classList.toggle('hidden', theme !== 'dark');
+            if (globalHasilCtt) {
+                const { hasilButir } = globalHasilCtt;
+                const t = translations[currentLang];
+                const nDiterima = hasilButir.filter(b => b.rekomendasi === t.recoAccepted).length;
+                const nRevisi = hasilButir.filter(b => b.rekomendasi === t.recoRevision).length;
+                const nDibuang = hasilButir.filter(b => b.rekomendasi === t.recoRejected).length;
+                prosesGrafikBatang(nDiterima, nRevisi, nDibuang);
+                prosesGrafikScatterPlot(hasilButir);
+            }
+        }
+
+        // ===================== KEYBOARD NAVIGATION FOR MENU =====================
+        function handleMenuKey(e, btn) {
+            const dropdown = btn.nextElementSibling;
+            if (!dropdown) return;
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                const isOpen = dropdown.style.display === 'block';
+                document.querySelectorAll('.menu-dropdown').forEach(d => d.style.display = 'none');
+                dropdown.style.display = isOpen ? 'none' : 'block';
+                btn.setAttribute('aria-expanded', !isOpen);
+            } else if (e.key === 'Escape') {
+                dropdown.style.display = 'none';
+                btn.setAttribute('aria-expanded', 'false');
+                btn.focus();
+            }
+        }
+
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.menu-item')) {
+                document.querySelectorAll('.menu-dropdown').forEach(d => {
+                    d.style.display = 'none';
+                    const btn = d.previousElementSibling;
+                    if (btn) btn.setAttribute('aria-expanded', 'false');
+                });
+            }
+        });
+
+        // ===================== MENU ACTIONS =====================
+        function menuCloseResults() {
+            if (!globalHasilCtt) { tampilkanError(translations[currentLang].errNoData); return; }
+            if (confirm(translations[currentLang].confirmClose)) {
+                document.getElementById('summaryCard').classList.add('hidden');
+                document.getElementById('scatterCard').classList.add('hidden');
+                document.getElementById('tableCard').classList.add('hidden');
+                document.getElementById('emptyState').classList.remove('hidden');
+                globalHasilCtt = null;
+                document.getElementById('excelInput').value = '';
+            }
+        }
+        function menuSaveReport() {
+            if (!globalHasilCtt) { tampilkanError(translations[currentLang].errNoData); return; }
+            eksporLaporanWord();
+        }
+        function menuExitApp() {
+            if (confirm(translations[currentLang].confirmExit)) {
+                window.close();
+                document.body.innerHTML = '<div class="flex items-center justify-center min-h-screen text-slate-500 text-sm">' + (currentLang === 'id' ? 'Aplikasi ditutup. Silakan tutup tab browser ini.' : 'Application closed. Please close this browser tab.') + '</div>';
+            }
+        }
+
+        // ===================== RESET APP =====================
+        function resetApp() {
+            if (confirm(translations[currentLang].confirmReset)) {
+                globalHasilCtt = null;
+                document.getElementById('summaryCard').classList.add('hidden');
+                document.getElementById('scatterCard').classList.add('hidden');
+                document.getElementById('tableCard').classList.add('hidden');
+                document.getElementById('emptyState').classList.remove('hidden');
+                document.getElementById('excelInput').value = '';
+                sembunyikanError();
+                if (chartInstanceBatang) { chartInstanceBatang.destroy(); chartInstanceBatang = null; }
+                if (chartInstanceScatter) { chartInstanceScatter.destroy(); chartInstanceScatter = null; }
+            }
+        }
+
+        // ===================== GLOBAL STATE =====================
+        let globalHasilCtt = null;
+        let chartInstanceBatang = null;
+        let chartInstanceScatter = null;
+        let tableSortDir = { 0: 1, 1: 1, 2: 1 };
+
+        // ===================== INIT =====================
+        document.addEventListener('DOMContentLoaded', function() {
+            const savedLang = localStorage.getItem('abslpm_lang') || 'id';
+            setLanguage(savedLang);
+            const savedTheme = localStorage.getItem('abslpm_theme') || 'light';
+            setTheme(savedTheme);
+        });
+
+        // ===================== BEFORE UNLOAD WARNING =====================
+        window.addEventListener('beforeunload', (e) => {
+            if (globalHasilCtt) {
+                e.preventDefault();
+                e.returnValue = '';
+            }
+        });
+
+        // ===================== EVENT LISTENERS =====================
+        document.getElementById('excelInput').addEventListener('change', tanganiUnggahBerkas);
+        document.getElementById('btnExportWord').addEventListener('click', eksporLaporanWord);
+        document.getElementById('btnDownloadTemplate').addEventListener('click', unduhFormatTemplate);
+
+        // ===================== DRAG & DROP =====================
+        const dropzone = document.getElementById('dropzone');
+        dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dropzone-active'); });
+        dropzone.addEventListener('dragleave', () => { dropzone.classList.remove('dropzone-active'); });
+        dropzone.addEventListener('drop', (e) => {
+            e.preventDefault(); dropzone.classList.remove('dropzone-active');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                document.getElementById('excelInput').files = files;
+                tanganiUnggahBerkas({ target: document.getElementById('excelInput') });
+            }
+        });
+
+        // ===================== ERROR HANDLER =====================
+        function tampilkanError(pesan) {
+            console.error('[ABSLpm]', pesan);
+            const box = document.getElementById('errorBox');
+            document.getElementById('errorText').innerText = pesan;
+            box.classList.remove('hidden');
+            setTimeout(() => { box.classList.add('hidden'); }, 8000);
+        }
+        function sembunyikanError() { document.getElementById('errorBox').classList.add('hidden'); }
+
+        // ===================== ESCAPE HTML =====================
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = String(text);
+            return div.innerHTML;
+        }
+
+        // ===================== FILE UPLOAD =====================
+        function tanganiUnggahBerkas(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const MAX_SIZE = 10 * 1024 * 1024;
+            if (file.size > MAX_SIZE) {
+                tampilkanError(translations[currentLang].errFileSize);
+                return;
+            }
+
+            sembunyikanError();
+            document.getElementById('loadingOverlay').classList.remove('hidden');
+
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                try {
+                    const data = new Uint8Array(evt.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+                    const matrixData = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+                    if (matrixData.length < 6) throw new Error(translations[currentLang].errStructure);
+                    const kunciRaw = matrixData[4];
+                    if (!kunciRaw || kunciRaw.length < 3) throw new Error(translations[currentLang].errKeyEmpty);
+
+                    const validOptions = ['A','B','C','D','E'];
+                    const kunciJawaban = kunciRaw.slice(2).map(k => String(k || '').trim().toUpperCase());
+                    const invalidKeys = kunciJawaban.filter(k => !validOptions.includes(k));
+                    if (invalidKeys.length > 0) {
+                        throw new Error(translations[currentLang].errKeyInvalid + ': ' + invalidKeys.join(', '));
+                    }
+
+                    const dataSiswa = [];
+                    for (let i = 5; i < matrixData.length; i++) {
+                        const row = matrixData[i];
+                        if (!row || row.length < 2 || !row[1]) continue;
+                        dataSiswa.push({
+                            nama: String(row[1]).trim(),
+                            jawaban: row.slice(2).map(j => String(j || '').trim().toUpperCase())
+                        });
+                    }
+                    if (dataSiswa.length === 0) throw new Error(translations[currentLang].errDataEmpty);
+                    kalkulasiParameterCtt(kunciJawaban, dataSiswa);
+                } catch (error) {
+                    tampilkanError(translations[currentLang].errFormat + error.message);
+                    document.getElementById('loadingOverlay').classList.add('hidden');
+                }
+            };
+            reader.onerror = function() {
+                tampilkanError(translations[currentLang].errFileRead);
+                document.getElementById('loadingOverlay').classList.add('hidden');
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // ===================== CALCULATION ENGINE =====================
+        function kalkulasiParameterCtt(kunci, siswa) {
+            const jumlahSoal = kunci.length;
+            const jumlahSiswa = siswa.length;
+            const t = translations[currentLang];
+
+            siswa.forEach(s => {
+                s.skorButir = s.jawaban.map((ans, idx) => ans === kunci[idx] ? 1 : 0);
+                s.skorTotal = s.skorButir.reduce((a, b) => a + b, 0);
+            });
+
+            // Sort students by score (highest to lowest) for report
+            const siswaSortedByScore = [...siswa].sort((a, b) => b.skorTotal - a.skorTotal);
+            siswaSortedByScore.forEach((s, idx) => { s.peringkat = idx + 1; s.persentase = ((s.skorTotal / jumlahSoal) * 100).toFixed(1); });
+
+            let hasilButir = [];
+            let jumlahP_Q = 0;
+
+            const rerataSkorTotal = siswa.reduce((acc, s) => acc + s.skorTotal, 0) / jumlahSiswa;
+            let kuadratDeviasi = 0;
+            siswa.forEach(s => { kuadratDeviasi += Math.pow(s.skorTotal - rerataSkorTotal, 2); });
+            const varianTotal = kuadratDeviasi / jumlahSiswa;
+
+            for (let j = 0; j < jumlahSoal; j++) {
+                let siswaMenjawabBenar = 0;
+                siswa.forEach(s => { siswaMenjawabBenar += s.skorButir[j]; });
+                const p = siswaMenjawabBenar / jumlahSiswa;
+                const q = 1 - p;
+                jumlahP_Q += (p * q);
+                const labelKesukaran = p > 0.70 ? t.labelEasy : p >= 0.30 ? t.labelMedium : t.labelHard;
+                let siswaSorted = [...siswa].sort((a, b) => b.skorTotal - a.skorTotal);
+                let n27 = Math.round(jumlahSiswa * 0.27) || 1;
+                let kelompokAtas = siswaSorted.slice(0, n27);
+                let kelompokBawah = siswaSorted.slice(-n27);
+                let proporsiBenarAtas = kelompokAtas.reduce((acc, s) => acc + s.skorButir[j], 0) / n27;
+                let proporsiBenarBawah = kelompokBawah.reduce((acc, s) => acc + s.skorButir[j], 0) / n27;
+                const d = proporsiBenarAtas - proporsiBenarBawah;
+                const labelDayaBeda = d >= 0.40 ? t.labelVeryGood : d >= 0.30 ? t.labelGood : d >= 0.20 ? t.labelFair : t.labelPoor;
+                const rekomendasi = d >= 0.30 ? t.recoAccepted : d >= 0.20 ? t.recoRevision : t.recoRejected;
+                hasilButir.push({ nomor: j + 1, p, labelKesukaran, d, labelDayaBeda, rekomendasi });
+            }
+
+            let kr20 = 0;
+            if (varianTotal > 0 && jumlahSoal > 1) {
+                kr20 = (jumlahSoal / (jumlahSoal - 1)) * (1 - (jumlahP_Q / varianTotal));
+            }
+            if (kr20 < 0) kr20 = 0;
+
+            globalHasilCtt = { hasilButir, kr20, jumlahSiswa, jumlahSoal, siswaSortedByScore };
+            document.getElementById('loadingOverlay').classList.add('hidden');
+            bukaDanRenderKomponenUI();
+        }
+
+        // ===================== UI RENDERER =====================
+        function bukaDanRenderKomponenUI() {
+            const { hasilButir, kr20 } = globalHasilCtt;
+            const t = translations[currentLang];
+
+            document.getElementById('emptyState').classList.add('hidden');
+            document.getElementById('summaryCard').classList.remove('hidden');
+            document.getElementById('scatterCard').classList.remove('hidden');
+            document.getElementById('tableCard').classList.remove('hidden');
+
+            document.getElementById('txtReliabilitas').innerText = kr20.toFixed(2);
+            const badge = document.getElementById('badgeReliabilitas');
+            if (kr20 >= 0.70) {
+                badge.className = "rounded-full bg-emerald-100 dark:bg-emerald-900/30 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50";
+                badge.innerText = t.statusHigh;
+            } else if (kr20 >= 0.40) {
+                badge.className = "rounded-full bg-amber-100 dark:bg-amber-900/30 px-3 py-1 text-xs font-bold text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/50";
+                badge.innerText = t.statusMedium;
+            } else {
+                badge.className = "rounded-full bg-red-100 dark:bg-red-900/30 px-3 py-1 text-xs font-bold text-red-700 dark:text-red-400 border border-red-200 dark:border-red-800/50";
+                badge.innerText = t.statusLow;
+            }
+
+            const nDiterima = hasilButir.filter(b => b.rekomendasi === t.recoAccepted).length;
+            const nRevisi = hasilButir.filter(b => b.rekomendasi === t.recoRevision).length;
+            const nDibuang = hasilButir.filter(b => b.rekomendasi === t.recoRejected).length;
+
+            document.getElementById('countDiterima').innerText = nDiterima;
+            document.getElementById('countRevisi').innerText = nRevisi;
+            document.getElementById('countDibuang').innerText = nDibuang;
+
+            renderTable(hasilButir);
+            prosesGrafikBatang(nDiterima, nRevisi, nDibuang);
+            prosesGrafikScatterPlot(hasilButir);
+        }
+
+        // ===================== TABLE RENDERER WITH SORT =====================
+        function renderTable(data) {
+            const tbody = document.getElementById('tabelBody');
+            tbody.innerHTML = '';
+            const t = translations[currentLang];
+            data.forEach(item => {
+                let badgeStyle = item.rekomendasi === t.recoAccepted ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/50' : 
+                                 item.rekomendasi === t.recoRevision ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800/50' : 
+                                 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 border-red-200 dark:border-red-800/50';
+                const baris = document.createElement('tr');
+                baris.className = "hover:bg-slate-50/80 dark:hover:bg-slate-700/30 transition-colors";
+                baris.innerHTML = '<td class="py-3 px-4 text-center font-bold text-slate-600 dark:text-slate-300">' + item.nomor + '</td>' +
+                    '<td class="py-3 px-4 text-slate-700 dark:text-slate-200"><span class="font-semibold">' + item.p.toFixed(2) + '</span><span class="text-[10px] text-slate-400 dark:text-slate-500 font-medium ml-1">(' + escapeHtml(item.labelKesukaran) + ')</span></td>' +
+                    '<td class="py-3 px-4 text-slate-700 dark:text-slate-200"><span class="font-semibold">' + item.d.toFixed(2) + '</span><span class="text-[10px] text-slate-400 dark:text-slate-500 font-medium ml-1">(' + escapeHtml(item.labelDayaBeda) + ')</span></td>' +
+                    '<td class="py-3 px-4 text-center"><span class="inline-block w-full rounded-md text-[11px] py-1 font-black tracking-wide border ' + badgeStyle + '">' + item.rekomendasi + '</span></td>';
+                tbody.appendChild(baris);
+            });
+        }
+
+        function sortTable(colIndex) {
+            if (!globalHasilCtt) return;
+            const { hasilButir } = globalHasilCtt;
+            const dir = tableSortDir[colIndex] || 1;
+            const sorted = [...hasilButir].sort((a, b) => {
+                let valA, valB;
+                if (colIndex === 0) { valA = a.nomor; valB = b.nomor; }
+                else if (colIndex === 1) { valA = a.p; valB = b.p; }
+                else { valA = a.d; valB = b.d; }
+                return (valA - valB) * dir;
+            });
+            tableSortDir[colIndex] = dir * -1;
+            renderTable(sorted);
+        }
+
+        // ===================== BAR CHART =====================
+        function prosesGrafikBatang(diterima, revisi, dibuang) {
+            if (chartInstanceBatang) chartInstanceBatang.destroy();
+            const ctx = document.getElementById('chartBatang').getContext('2d');
+            const isDark = document.documentElement.classList.contains('dark');
+            chartInstanceBatang = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['DITERIMA', 'REVISI', 'DIBUANG'],
+                    datasets: [{
+                        data: [diterima, revisi, dibuang],
+                        backgroundColor: ['#10B981', '#F59E0B', '#EF4444'],
+                        borderRadius: 8,
+                        borderSkipped: false,
+                        barThickness: 40,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: { duration: 600, easing: 'easeOutQuart' },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: isDark ? 'rgba(15, 23, 42, 0.95)' : 'rgba(255, 255, 255, 0.95)',
+                            titleColor: isDark ? '#e2e8f0' : '#1e293b',
+                            bodyColor: isDark ? '#e2e8f0' : '#1e293b',
+                            borderColor: isDark ? '#334155' : '#e2e8f0',
+                            borderWidth: 1,
+                            padding: 10,
+                            cornerRadius: 8,
+                            titleFont: { size: 12, weight: 'bold' },
+                            bodyFont: { size: 12 }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: { stepSize: 1, font: { size: 11 }, color: isDark ? '#94a3b8' : '#64748b' },
+                            grid: { color: isDark ? '#334155' : '#f1f5f9' },
+                            border: { display: false }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { size: 11, weight: '600' }, color: isDark ? '#cbd5e1' : '#475569' },
+                            border: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ===================== SCATTER PLOT =====================
+        function prosesGrafikScatterPlot(hasilButir) {
+            if (chartInstanceScatter) chartInstanceScatter.destroy();
+            const ctx = document.getElementById('chartScatter').getContext('2d');
+            const isDark = document.documentElement.classList.contains('dark');
+            const t = translations[currentLang];
+            const datasets = {
+                DITERIMA: { label: t.recoAccepted, data: [], backgroundColor: '#10B981', pointRadius: 7, pointHoverRadius: 10 },
+                REVISI: { label: t.recoRevision, data: [], backgroundColor: '#F59E0B', pointRadius: 7, pointHoverRadius: 10 },
+                DIBUANG: { label: t.recoRejected, data: [], backgroundColor: '#EF4444', pointRadius: 7, pointHoverRadius: 10 }
+            };
+            hasilButir.forEach(b => {
+                let key = b.rekomendasi;
+                if (key === 'ACCEPTED') key = 'DITERIMA';
+                if (key === 'REVISION') key = 'REVISI';
+                if (key === 'REJECTED') key = 'DIBUANG';
+                if (datasets[key]) datasets[key].data.push({ x: b.p, y: b.d, label: 'Soal ' + b.nomor });
+            });
+            chartInstanceScatter = new Chart(ctx, {
+                type: 'scatter',
+                data: { datasets: Object.values(datasets) },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: { duration: 600, easing: 'easeOutQuart' },
+                    scales: {
+                        x: {
+                            min: 0, max: 1,
+                            title: { display: true, text: 'Tingkat Kesukaran (p)', font: { size: 11, weight: 'bold' }, color: isDark ? '#cbd5e1' : '#475569' },
+                            grid: { color: isDark ? '#334155' : '#f1f5f9' },
+                            border: { display: false },
+                            ticks: { color: isDark ? '#94a3b8' : '#64748b' }
+                        },
+                        y: {
+                            min: -0.5, max: 1,
+                            title: { display: true, text: 'Daya Pembeda (d)', font: { size: 11, weight: 'bold' }, color: isDark ? '#cbd5e1' : '#475569' },
+                            grid: { color: isDark ? '#334155' : '#f1f5f9' },
+                            border: { display: false },
+                            ticks: { color: isDark ? '#94a3b8' : '#64748b' }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: { usePointStyle: true, pointStyle: 'circle', padding: 20, font: { size: 11 }, color: isDark ? '#cbd5e1' : '#475569' }
+                        },
+                        tooltip: {
+                            backgroundColor: isDark ? 'rgba(15, 23, 42, 0.95)' : 'rgba(255, 255, 255, 0.95)',
+                            titleColor: isDark ? '#e2e8f0' : '#1e293b',
+                            bodyColor: isDark ? '#e2e8f0' : '#1e293b',
+                            borderColor: isDark ? '#334155' : '#e2e8f0',
+                            borderWidth: 1,
+                            padding: 12,
+                            cornerRadius: 8,
+                            titleFont: { size: 12, weight: 'bold' },
+                            bodyFont: { size: 12 },
+                            callbacks: {
+                                label: function(ctxItem) {
+                                    const titik = ctxItem.raw;
+                                    return titik.label + '  (p: ' + titik.x.toFixed(2) + ', d: ' + titik.y.toFixed(2) + ')';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ===================== RESIZE THROTTLING =====================
+        let resizeTimer;
+        window.addEventListener('resize', () => {
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(() => {
+                if (chartInstanceBatang) chartInstanceBatang.resize();
+                if (chartInstanceScatter) chartInstanceScatter.resize();
+            }, 250);
+        });
+
+        // ===================== DOWNLOAD TEMPLATE =====================
+        function unduhFormatTemplate() {
+            const strukturData = [
+                ["ABSLpm - FORMAT TEMPLATE RESMI ANALISIS BUTIR SOAL"],
+                ["Petunjuk: Tulis kunci jawaban di baris 5. Jangan memodifikasi/menghapus baris nomor 4 dan 5."],
+                [""],
+                ["No Urut", "Nama Lengkap Siswa", "Soal 1", "Soal 2", "Soal 3", "Soal 4", "Soal 5"],
+                ["-", "KUNCI JAWABAN", "A", "B", "C", "D", "E"],
+                [1, "Siswa Teladan A", "A", "C", "C", "D", "A"],
+                [2, "Siswa Teladan B", "B", "B", "E", "D", "E"]
+            ];
+            const lembarKerja = XLSX.utils.aoa_to_sheet(strukturData);
+            const bukuKerja = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(bukuKerja, lembarKerja, "DataAsesmen");
+            XLSX.writeFile(bukuKerja, "template_analisis_ctt.xlsx");
+        }
+
+        // ===================== EXPORT WORD (.DOCX) =====================
+        function eksporLaporanWord() {
+            if (!globalHasilCtt) { tampilkanError(translations[currentLang].errNoData); return; }
+            if (typeof docx === 'undefined') { tampilkanError(translations[currentLang].errDocxLoad); return; }
+            if (typeof saveAs === 'undefined') { tampilkanError(translations[currentLang].errSaverLoad); return; }
+            try {
+                const dataUrlBatang = document.getElementById('chartBatang').toDataURL('image/png');
+                const arrayBufferBatang = Uint8Array.from(atob(dataUrlBatang.split(',')[1]), c => c.charCodeAt(0));
+                const { hasilButir, kr20, jumlahSiswa, jumlahSoal, siswaSortedByScore } = globalHasilCtt;
+                const { Document, Packer, Paragraph, Table, TableRow, TableCell, ImageRun, WidthType, ShadingType, HeadingLevel, AlignmentType } = docx;
+                const t = translations[currentLang];
+
+                // Table A: Item Parameters
+                const rowsItemTable = [
+                    new TableRow({
+                        children: [
+                            new TableCell({ children: [new Paragraph({ text: t.colNo, bold: true, alignment: AlignmentType.CENTER })], width: { size: 10, type: WidthType.PERCENTAGE } }),
+                            new TableCell({ children: [new Paragraph({ text: t.colDifficulty, bold: true })], width: { size: 30, type: WidthType.PERCENTAGE } }),
+                            new TableCell({ children: [new Paragraph({ text: t.colDiscrimination, bold: true })], width: { size: 30, type: WidthType.PERCENTAGE } }),
+                            new TableCell({ children: [new Paragraph({ text: t.colRecommendation, bold: true, alignment: AlignmentType.CENTER })], width: { size: 30, type: WidthType.PERCENTAGE } }),
+                        ]
+                    })
+                ];
+                hasilButir.forEach(b => {
+                    let kodeHexWarna = "dcfce7";
+                    if (b.rekomendasi === "REVISI" || b.rekomendasi === "REVISION") kodeHexWarna = "fef3c7";
+                    if (b.rekomendasi === "DIBUANG" || b.rekomendasi === "REJECTED") kodeHexWarna = "fee2e2";
+                    rowsItemTable.push(new TableRow({
+                        children: [
+                            new TableCell({ children: [new Paragraph({ text: b.nomor.toString(), alignment: AlignmentType.CENTER })] }),
+                            new TableCell({ children: [new Paragraph(b.p.toFixed(2) + ' (' + b.labelKesukaran + ')')] }),
+                            new TableCell({ children: [new Paragraph(b.d.toFixed(2) + ' (' + b.labelDayaBeda + ')')] }),
+                            new TableCell({ children: [new Paragraph({ text: b.rekomendasi, bold: true, alignment: AlignmentType.CENTER })], shading: { fill: kodeHexWarna, type: ShadingType.CLEAR } }),
+                        ]
+                    }));
+                });
+
+                // Table B: Student Ranking (highest to lowest score)
+                const rowsStudentTable = [
+                    new TableRow({
+                        children: [
+                            new TableCell({ children: [new Paragraph({ text: t.reportStudentColNo, bold: true, alignment: AlignmentType.CENTER })], width: { size: 8, type: WidthType.PERCENTAGE } }),
+                            new TableCell({ children: [new Paragraph({ text: t.reportStudentColName, bold: true })], width: { size: 37, type: WidthType.PERCENTAGE } }),
+                            new TableCell({ children: [new Paragraph({ text: t.reportStudentColScore, bold: true, alignment: AlignmentType.CENTER })], width: { size: 15, type: WidthType.PERCENTAGE } }),
+                            new TableCell({ children: [new Paragraph({ text: t.reportStudentColPercent, bold: true, alignment: AlignmentType.CENTER })], width: { size: 20, type: WidthType.PERCENTAGE } }),
+                            new TableCell({ children: [new Paragraph({ text: t.reportStudentColRank, bold: true, alignment: AlignmentType.CENTER })], width: { size: 20, type: WidthType.PERCENTAGE } }),
+                        ]
+                    })
+                ];
+                siswaSortedByScore.forEach((s, idx) => {
+                    let kodeHexWarna = idx < 3 ? "dcfce7" : idx < Math.ceil(siswaSortedByScore.length * 0.27) ? "fef3c7" : "F1F5F9";
+                    rowsStudentTable.push(new TableRow({
+                        children: [
+                            new TableCell({ children: [new Paragraph({ text: (idx + 1).toString(), alignment: AlignmentType.CENTER })] }),
+                            new TableCell({ children: [new Paragraph(escapeHtml(s.nama))] }),
+                            new TableCell({ children: [new Paragraph({ text: s.skorTotal.toString(), alignment: AlignmentType.CENTER })] }),
+                            new TableCell({ children: [new Paragraph({ text: s.persentase + '%', alignment: AlignmentType.CENTER })] }),
+                            new TableCell({ children: [new Paragraph({ text: s.peringkat.toString(), alignment: AlignmentType.CENTER })] }),
+                        ]
+                    }));
+                });
+
+                // Build document
+                const dokumenHasilCetak = new Document({
+                    sections: [{
+                        properties: { page: { margin: { top: 1440, right: 1440, bottom: 1440, left: 1440 } } },
+                        children: [
+                            new Paragraph({ text: "LAPORAN ANALISIS BUTIR SOAL", heading: HeadingLevel.HEADING_1, alignment: AlignmentType.CENTER, spacing: { after: 200 } }),
+                            new Paragraph({ text: "Teori Tes Klasik (ABSLpm)", alignment: AlignmentType.CENTER, spacing: { after: 400 } }),
+                            new Paragraph({ text: "Jumlah Instrumen Soal: " + jumlahSoal + " butir  |  Total Sampel Peserta: " + jumlahSiswa + " siswa", spacing: { after: 100 } }),
+                            new Paragraph({ text: "Koefisien Reliabilitas Tes (KR-20): " + kr20.toFixed(2), spacing: { after: 400 } }),
+                            new Paragraph({ text: "A. Grafik Distribusi Hasil Analisis Soal:", heading: HeadingLevel.HEADING_2, spacing: { after: 200 } }),
+                            new Paragraph({ children: [new ImageRun({ data: arrayBufferBatang, transformation: { width: 450, height: 250 } })], alignment: AlignmentType.CENTER, spacing: { after: 400 } }),
+                            new Paragraph({ text: "B. Tabel Hasil Uji Deskriptif Parameter Soal:", heading: HeadingLevel.HEADING_2, spacing: { after: 200 } }),
+                            new Table({ rows: rowsItemTable, width: { size: 100, type: WidthType.PERCENTAGE } }),
+                            new Paragraph({ text: "", spacing: { after: 200 } }),
+                            new Paragraph({ text: t.reportStudentTitle, heading: HeadingLevel.HEADING_2, spacing: { after: 200 } }),
+                            new Table({ rows: rowsStudentTable, width: { size: 100, type: WidthType.PERCENTAGE } })
+                        ]
+                    }]
+                });
+
+                Packer.toBlob(dokumenHasilCetak).then(blob => {
+                    saveAs(blob, "laporan_analisis_ctt.docx");
+                }).catch(err => { tampilkanError(t.errExport + err.message); });
+            } catch (error) {
+                tampilkanError(translations[currentLang].errExport + error.message);
+                console.error('[ABSLpm] Export error:', error);
+            }
+        }
+    </script>
+</body>
+</html>
